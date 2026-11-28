@@ -588,6 +588,28 @@ namespace TamrielBestiary
             return;
         }
 
+        // 只对敌对目标弹出弱点卡：友军、随从、被召唤单位与中立单位一律不显示
+        const bool isFriendly =
+            targetActor->IsPlayerTeammate() ||
+            targetActor->IsCommandedActor() ||
+            targetActor->IsSummonedByPlayer();
+
+        const bool isHostile =
+            !isFriendly &&
+            (targetActor->IsHostileToActor(player) ||
+             targetActor->IsAngryWithPlayer() ||
+             player->IsCombatTarget(targetActor) ||
+             targetActor->IsCombatTarget(player));
+
+        if (!isHostile) {
+            std::scoped_lock hLock(_hudMutex);
+            _liveHud.visible = false;
+            if (!player->IsInCombat() && (_appliedDmgMultDelta != 0.0f || _appliedArmorDelta != 0.0f)) {
+                ApplyHuntersEdgeMainThread(0, {});
+            }
+            return;
+        }
+
         const auto cls = ClassifyActor(targetActor);
         if (!cls.valid) {
             std::scoped_lock hLock(_hudMutex);
