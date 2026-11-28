@@ -83,7 +83,7 @@ namespace TamrielBestiary
                 toggleKeyVK = std::clamp(j["toggleKeyVK"].get<std::uint32_t>(), 0x08u, 0xFEu);
             }
             readBool("pauseGameWhenOpen", pauseGameWhenOpen);
-            readFloat("uiScale", uiScale, 0.80f, 1.40f);
+            readFloat("uiScale", uiScale, 0.80f, 2.50f);
             readBool("enableNotifications", enableNotifications);
 
             readBool("showTargetHudCard", showTargetHudCard);
