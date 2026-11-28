@@ -32,6 +32,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # VS 生成器要求 PATH 里有 MSBuild.exe（拿 VCTargetsPath），否则 project() 直接失败
+      - name: 建立 MSVC x64 编译环境
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - name: 拉取 Dear ImGui（1.91.8，插件用单参 PushFont，1.92 会编译失败）
         shell: pwsh
         run: |
@@ -90,7 +96,7 @@ jobs:
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
             "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md",
             "-DVCPKG_INSTALLED_DIR=$env:GITHUB_WORKSPACE/vcpkg_installed",
-            "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>DLL",
+            '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>DLL',
             "-DSUITE_ROOT=$($env:GITHUB_WORKSPACE -replace '\\','/')"
           )
           $generators = @("Visual Studio 17 2022")
@@ -99,7 +105,7 @@ jobs:
           $ok = $false
           foreach ($g in $generators) {
             Write-Host "尝试生成器: $g"
-            cmake -S . -B build -G $g -A x64 @common 2>&1 | Tee-Object -FilePath logs/configure.txt
+            & cmake -S . -B build -G "$g" -A x64 @common 2>&1 | Tee-Object -FilePath logs/configure.txt
             if ($LASTEXITCODE -eq 0) { Write-Host "生成成功: $g"; $ok = $true; break }
             Remove-Item -LiteralPath build -Recurse -Force -ErrorAction SilentlyContinue
           }
