@@ -1,0 +1,95 @@
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+jobs:
+  plugin:
+    name: TamrielBestiary (x64 Release)
+    runs-on: windows-latest
+    timeout-minutes: 150
+
+    env:
+      VCPKG_TRIPLET: x64-windows-static-md
+      VCPKG_ROOT: C:/vcpkg
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Cache vcpkg installed tree
+        uses: actions/cache@v4
+        with:
+          path: C:/vcpkg/installed
+          key: vcpkg-${{ env.VCPKG_TRIPLET }}-clsse-ng-staticmd-v1
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:/vcpkg")) {
+            git clone --depth 1 https://github.com/microsoft/vcpkg C:/vcpkg
+          }
+          C:/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          "CMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # CMakeLists.txt 期望以下目录结构，这里按需构造（不改 CMakeLists）：
+      #   $SUITE_ROOT/extern/deps-src/imgui
+      #   $SUITE_ROOT/extern/CommonLibSSE-NG
+      - name: Stage dependency sources
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "suite/extern/deps-src" | Out-Null
+          # ImGui 必须 <= 1.91.x：本插件用了单参数 ImGui::PushFont()，1.92 起签名改为 PushFont(font, size)
+          git clone --depth 1 --branch v1.91.8 https://github.com/ocornut/imgui suite/extern/deps-src/imgui
+          git clone --depth 1 --recursive https://github.com/CharmedBaryon/CommonLibSSE-NG suite/extern/CommonLibSSE-NG
+
+      - name: Install CommonLibSSE-NG dependencies (manifest mode)
+        working-directory: suite/extern/CommonLibSSE-NG
+        shell: pwsh
+        run: C:/vcpkg/vcpkg.exe install --triplet $env:VCPKG_TRIPLET
+
+      - name: Install plugin dependencies (classic mode)
+        shell: pwsh
+        run: C:/vcpkg/vcpkg.exe install "nlohmann-json:$env:VCPKG_TRIPLET" "spdlog:$env:VCPKG_TRIPLET" --classic
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:CMAKE_TOOLCHAIN_FILE" `
+            "-DVCPKG_TARGET_TRIPLET=$env:VCPKG_TRIPLET" `
+            "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL" `
+            "-DSUITE_ROOT=$($env:GITHUB_WORKSPACE -replace '\\','/')/suite" `
+            "-DCMAKE_BUILD_TYPE=Release"
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect output
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item -Recurse -Force dist/Data out/Data
+          Get-ChildItem -Recurse out | Select-Object FullName
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TamrielBestiary-zh_CN-x64
+          path: out/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TamrielBestiary-PDB
+          path: build/**/*.pdb
+          if-no-files-found: ignore
