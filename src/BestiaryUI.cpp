@@ -355,18 +355,18 @@ namespace TamrielBestiary
             if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.50f, 0.37f, 0.14f, 1.0f));
             if (ImGui::SmallButton(a_lbl)) _selectedCategory = a_cat;
             if (active) ImGui::PopStyleColor();
-            ImGui::SameLine();
         };
 
-        catBtn("All", -1);
-        catBtn("Dragons", 0);
-        catBtn("Undead", 1);
-        catBtn("Beasts", 2);
-        catBtn("Constructs", 3);
-        catBtn("Daedra", 4);
-        catBtn("精怪与受咒", 5);
-        catBtn("Modded", 6);
+        catBtn("全部", -1);   ImGui::SameLine();
+        catBtn("龙类", 0);    ImGui::SameLine();
+        catBtn("不死", 1);    ImGui::SameLine();
+        catBtn("野兽", 2);    ImGui::SameLine();
+        catBtn("造物", 3);    ImGui::SameLine();
+        catBtn("迪德拉", 4);  ImGui::SameLine();
+        catBtn("精怪", 5);    ImGui::SameLine();
+        catBtn("模组", 6);
 
+        ImGui::Spacing();
         ImGui::SetNextItemWidth(220.0f);
         ImGui::InputTextWithHint("##BestiarySearch", "搜索生物…", _searchBuf, sizeof(_searchBuf));
         ImGui::Spacing();
@@ -436,7 +436,7 @@ namespace TamrielBestiary
 
         // Top row: Illustrated Parchment Plate (Left) + Core Bio & Mastery Progress (Right)
         const ImTextureID plateTex = TextureLoader::GetSingleton().GetCategoryPlate(a_entry.category);
-        const float imgSize = 220.0f * std::clamp(cfg.uiScale, 0.85f, 1.20f);
+        const float imgSize = 220.0f * std::clamp(cfg.uiScale, 0.85f, 2.50f);
 
         if (ImGui::BeginTable("DossierTop", 2, ImGuiTableFlags_SizingFixedFit)) {
             ImGui::TableSetupColumn("Art", ImGuiTableColumnFlags_WidthFixed, imgSize + 14.0f);
@@ -592,7 +592,7 @@ namespace TamrielBestiary
         }
         ImGui::SameLine();
         ImGui::SetNextItemWidth(160.0f);
-        changed |= ImGui::SliderFloat("界面缩放", &cfg.uiScale, 0.80f, 1.35f, "%.2fx");
+        changed |= ImGui::SliderFloat("界面缩放", &cfg.uiScale, 0.80f, 2.50f, "%.2fx");
 
         ImGui::Spacing();
         ImGui::Separator();
