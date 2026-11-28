@@ -89,6 +89,25 @@ jobs:
           & "$env:VCPKG_DIR/vcpkg.exe" install --triplet x64-windows-static-md --x-install-root="$env:GITHUB_WORKSPACE/vcpkg_installed"
           if ($LASTEXITCODE -ne 0) { throw "vcpkg install 失败" }
 
+      - name: 生成 CommonLibSSE shim
+        shell: pwsh
+        run: |
+          # CommonLibSSE-NG 的 add_commonlibsse_plugin 只在 prebuilt 分支被 include，源码编译时不存在；
+          # 用 CMAKE_PROJECT_INCLUDE 在 project() 之后注入，不再依赖仓库里的 CMakeLists 是否已改
+          $shim = @'
+          if(NOT COMMAND add_commonlibsse_plugin)
+            file(TO_CMAKE_PATH "$ENV{GITHUB_WORKSPACE}/extern/CommonLibSSE-NG" _clsse)
+            if(EXISTS "${_clsse}/cmake/CommonLibSSE.cmake")
+              include("${_clsse}/cmake/CommonLibSSE.cmake")
+              set(CommonLibSSE_INCLUDE_DIRS "${_clsse}/include")
+              message(STATUS "shim: add_commonlibsse_plugin 已注入")
+            else()
+              message(FATAL_ERROR "shim: 找不到 ${_clsse}/cmake/CommonLibSSE.cmake")
+            endif()
+          endif()
+          '@
+          Set-Content -Path "$env:GITHUB_WORKSPACE/build_shim.cmake" -Value $shim -Encoding utf8NoBOM
+
       - name: Configure
         id: configure
         continue-on-error: true
@@ -107,7 +126,8 @@ jobs:
             "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md",
             "-DVCPKG_INSTALLED_DIR=$env:GITHUB_WORKSPACE/vcpkg_installed",
             '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>DLL',
-            "-DSUITE_ROOT=$($env:GITHUB_WORKSPACE -replace '\\','/')"
+            "-DSUITE_ROOT=$($env:GITHUB_WORKSPACE -replace '\\','/')",
+            "-DCMAKE_PROJECT_INCLUDE=$($env:GITHUB_WORKSPACE -replace '\\','/')/build_shim.cmake"
           )
           & cmake -S . -B build @cmakeArgs 2>&1 | Tee-Object -FilePath logs/configure.txt
           if ($LASTEXITCODE -ne 0) {
