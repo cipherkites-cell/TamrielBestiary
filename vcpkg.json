@@ -5,8 +5,13 @@
   "description": "Tamriel Bestiary 简体中文汉化版",
   "builtin-baseline": "9e593bb18ea69cc5095e012465dcd675a822ed0d",
   "dependencies": [
+    "directxmath",
+    "directxtk",
+    "fmt",
     "nlohmann-json",
     "rapidcsv",
-    "spdlog"
+    "simpleini",
+    "spdlog",
+    "toml11"
   ]
 }
