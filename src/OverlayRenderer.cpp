@@ -578,6 +578,8 @@ namespace TamrielBestiary
                         io.MouseDrawCursor = false;
                     }
 
+                    // 缩放改了以后要在 NewFrame 之前重建字体图集，此时没有 UI 还持有旧字形指针
+                    BestiaryUI::GetSingleton().RebuildFontsIfNeeded();
                     ImGui_ImplDX11_NewFrame();
                     ImGui::NewFrame();
 
