@@ -24,6 +24,21 @@ set(ENABLE_SKYRIM_VR ON CACHE BOOL "Enable Skyrim VR compatibility for prebuilt 
 
 add_subdirectory("${COMMONLIB_DIR}" "${CMAKE_BINARY_DIR}/extern/CommonLibSSE-NG" EXCLUDE_FROM_ALL)
 
+# 兼容两种依赖形态：
+#   1) 作者本地那个 CommonLibSSE-NG "CMake wrapper" 目录 —— add_subdirectory 后宏已存在；
+#   2) 官方 CharmedBaryon/CommonLibSSE-NG 源码 —— 宏定义在 cmake/CommonLibSSE.cmake 内，
+#      只有安装成 package（find_package(CommonLibSSE CONFIG)）时才会被自动引入，
+#      直接用 add_subdirectory 就必须手动 include，并补上 CommonLibSSE_INCLUDE_DIRS。
+if(NOT COMMAND add_commonlibsse_plugin)
+    if(EXISTS "${COMMONLIB_DIR}/cmake/CommonLibSSE.cmake")
+        include("${COMMONLIB_DIR}/cmake/CommonLibSSE.cmake")
+        set(CommonLibSSE_INCLUDE_DIRS "${COMMONLIB_DIR}/include")
+        message(STATUS "TamrielBestiary: 使用官方 CommonLibSSE-NG 源码，已手动引入 add_commonlibsse_plugin")
+    else()
+        message(FATAL_ERROR "add_commonlibsse_plugin 未定义，且 ${COMMONLIB_DIR} 下找不到 cmake/CommonLibSSE.cmake")
+    endif()
+endif()
+
 add_library(imgui_static STATIC
     "${IMGUI_DIR}/imgui.cpp"
     "${IMGUI_DIR}/imgui_draw.cpp"
