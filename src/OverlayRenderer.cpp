@@ -460,29 +460,37 @@ namespace TamrielBestiary
             }
         }
 
-        if (dx != 0.0f || dy != 0.0f) {
-            _cursorX = std::clamp(_cursorX + dx, 0.0f, std::max(1.0f, a_displayW - 1.0f));
-            _cursorY = std::clamp(_cursorY + dy, 0.0f, std::max(1.0f, a_displayH - 1.0f));
-            if (isForeground) {
-                GetCursorPos(&_lastWinCursor);
+        // 光标位置只认一个源：能拿到窗口内的系统光标就用绝对坐标，否则才退回 DirectInput 增量。
+        // 原来两路都在写 _cursorX/_cursorY，增量推算与系统光标互相拉扯，界面上的光标就会来回乱跳。
+        POINT absPt{};
+        POINT clientPt{};
+        RECT  clientRc{};
+        bool  haveAbs = false;
+        if (_hwnd != nullptr && isForeground && GetCursorPos(&absPt)) {
+            clientPt = absPt;
+            if (ScreenToClient(_hwnd, &clientPt) && GetClientRect(_hwnd, &clientRc) &&
+                PtInRect(&clientRc, clientPt)) {
+                haveAbs = true;
             }
-        } else if (isForeground) {
-            POINT cur{};
-            if (GetCursorPos(&cur)) {
-                const bool moved = (_lastWinCursor.x >= 0) &&
-                    (std::abs(cur.x - _lastWinCursor.x) >= 2 || std::abs(cur.y - _lastWinCursor.y) >= 2);
-                if (moved) {
-                    _lastWinCursor = cur;
-                    POINT clientPt = cur;
-                    RECT rc{};
-                    if (ScreenToClient(_hwnd, &clientPt) && GetClientRect(_hwnd, &rc)) {
-                        const float rcW = static_cast<float>(std::max<LONG>(1, rc.right - rc.left));
-                        const float rcH = static_cast<float>(std::max<LONG>(1, rc.bottom - rc.top));
-                        _cursorX = std::clamp(static_cast<float>(clientPt.x) * (a_displayW / rcW), 0.0f, std::max(1.0f, a_displayW - 1.0f));
-                        _cursorY = std::clamp(static_cast<float>(clientPt.y) * (a_displayH / rcH), 0.0f, std::max(1.0f, a_displayH - 1.0f));
-                    }
-                }
+        }
+
+        float sx = 1.0f;
+        float sy = 1.0f;
+        if (_hwnd != nullptr) {
+            RECT rcAny{};
+            if (GetClientRect(_hwnd, &rcAny)) {
+                sx = a_displayW / static_cast<float>(std::max<LONG>(1, rcAny.right - rcAny.left));
+                sy = a_displayH / static_cast<float>(std::max<LONG>(1, rcAny.bottom - rcAny.top));
             }
+        }
+
+        if (haveAbs) {
+            _cursorX = std::clamp(static_cast<float>(clientPt.x) * sx, 0.0f, std::max(1.0f, a_displayW - 1.0f));
+            _cursorY = std::clamp(static_cast<float>(clientPt.y) * sy, 0.0f, std::max(1.0f, a_displayH - 1.0f));
+            _lastWinCursor = absPt;
+        } else if (dx != 0.0f || dy != 0.0f) {
+            _cursorX = std::clamp(_cursorX + dx * sx, 0.0f, std::max(1.0f, a_displayW - 1.0f));
+            _cursorY = std::clamp(_cursorY + dy * sy, 0.0f, std::max(1.0f, a_displayH - 1.0f));
         }
 
         io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
