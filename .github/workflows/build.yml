@@ -95,25 +95,23 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path logs | Out-Null
-          $common = @(
+          # 不用 VS 生成器：msvc-dev-cmd 的 vcvars 会让 MSBuild 的 VCTargetsPath 探测取到 v140，
+          # 直接走 Ninja + cl/rc（msvc-dev-cmd 已把它们放进 PATH）
+          $cmakeArgs = @(
+            "-GNinja",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DCMAKE_C_COMPILER=cl",
+            "-DCMAKE_CXX_COMPILER=cl",
+            "-DCMAKE_RC_COMPILER=rc",
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_DIR/scripts/buildsystems/vcpkg.cmake",
             "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md",
             "-DVCPKG_INSTALLED_DIR=$env:GITHUB_WORKSPACE/vcpkg_installed",
             '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>DLL',
             "-DSUITE_ROOT=$($env:GITHUB_WORKSPACE -replace '\\','/')"
           )
-          $generators = @("Visual Studio 17 2022")
-          $help = (cmake --help) -join "`n"
-          $generators += [regex]::Matches($help, 'Visual Studio [0-9]+ [0-9]{4}') | ForEach-Object { $_.Value }
-          $ok = $false
-          foreach ($g in $generators) {
-            Write-Host "尝试生成器: $g"
-            & cmake -S . -B build -G "$g" -A x64 @common 2>&1 | Tee-Object -FilePath logs/configure.txt
-            if ($LASTEXITCODE -eq 0) { Write-Host "生成成功: $g"; $ok = $true; break }
-            Remove-Item -LiteralPath build -Recurse -Force -ErrorAction SilentlyContinue
-          }
-          if (-not $ok) {
-            Select-String -Path logs/configure.txt -Pattern 'error|CMake Error' | Select-Object -First 40 |
+          & cmake -S . -B build @cmakeArgs 2>&1 | Tee-Object -FilePath logs/configure.txt
+          if ($LASTEXITCODE -ne 0) {
+            Select-String -Path logs/configure.txt -Pattern 'CMake Error|error:' | Select-Object -First 40 |
               ForEach-Object { Write-Output "::error::$($_.Line.Trim())" }
             exit 1
           }
@@ -124,9 +122,9 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          cmake --build build --config Release --parallel -- /p:CL_MPCount=4 /nologo /v:minimal 2>&1 | Tee-Object -FilePath logs/build.txt
+          & cmake --build build --parallel 2>&1 | Tee-Object -FilePath logs/build.txt
           $code = $LASTEXITCODE
-          Select-String -Path logs/build.txt -Pattern ': (fatal )?error ' | Select-Object -First 40 |
+          Select-String -Path logs/build.txt -Pattern 'error C[0-9]{4}|error LNK[0-9]{4}|fatal error' | Select-Object -First 40 |
             ForEach-Object { Write-Output "::error::$($_.Line.Trim())" }
           if ($code -ne 0) { exit 1 }
 
@@ -150,5 +148,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TamrielBestiary-zh_CN
-          path: dist/Data/
+          path: |
+            dist/Data/
+            build/**/*.dll
           if-no-files-found: error
