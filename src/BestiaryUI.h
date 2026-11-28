@@ -14,6 +14,7 @@ namespace TamrielBestiary
         static BestiaryUI& GetSingleton() noexcept;
 
         void InitThemeAndFonts();
+        void RebuildFontsIfNeeded();
         void RenderMainCodex();
         void RenderLiveTargetHud(const LiveTargetHudSnapshot& a_hud);
 
@@ -32,6 +33,7 @@ namespace TamrielBestiary
         void RenderSettingsTab(const UISnapshot& a_snap);
         void DrawResistBadge(const char* a_label, float a_pct);
 
+        float   _appliedScale{ -1.0f };
         ImFont* _fontRegular{ nullptr };
         ImFont* _fontTitle{ nullptr };
 
