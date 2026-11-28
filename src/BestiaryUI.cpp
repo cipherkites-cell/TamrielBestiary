@@ -331,7 +331,7 @@ namespace TamrielBestiary
         if (_fontTitle) ImGui::PopFont();
 
         ImGui::SameLine();
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.0f);
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 6.0f * cfg.uiScale);
         ImGui::TextColored(ImVec4(0.70f, 0.74f, 0.82f, 1.0f),
             "v1.0.0  |  %s  |  已研习：%d/%zu  |  模组记录：%d  |  累计击杀：%d",
             snap.hunterRankTitle.c_str(),
@@ -339,11 +339,14 @@ namespace TamrielBestiary
             snap.moddedDiscovered,
             snap.totalMonstersSlain);
 
-        const std::string closeLabel = std::format("{} [{}]", loc.Tr("ui.close", "Close"), Config::VirtualKeyToLabel(cfg.toggleKeyVK));
-        const float closeW = ImGui::CalcTextSize(closeLabel.c_str()).x + 28.0f;
+        const std::string closeLabel = std::format("{} [{}]", loc.Tr("ui.close", "关闭"), Config::VirtualKeyToLabel(cfg.toggleKeyVK));
+        const ImGuiStyle& st = ImGui::GetStyle();
+        // 宽度按当前字号算（文本宽 + 两侧 frame padding），高度交给 ImGui 自适应，
+        // 否则固定 30px 高会把放大的文字压成一条
+        const float closeW = ImGui::CalcTextSize(closeLabel.c_str()).x + st.FramePadding.x * 2.0f;
         ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - closeW);
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 4.0f);
-        if (ImGui::Button(closeLabel.c_str(), ImVec2(closeW, 30.0f))) {
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 4.0f * cfg.uiScale);
+        if (ImGui::Button(closeLabel.c_str())) {
             OverlayRenderer::GetSingleton().SetOpen(false);
         }
 
@@ -395,7 +398,7 @@ namespace TamrielBestiary
         catBtn("模组", 6);
 
         ImGui::Spacing();
-        ImGui::SetNextItemWidth(220.0f * cfg.uiScale);
+        ImGui::SetNextItemWidth(-1.0f);
         ImGui::InputTextWithHint("##BestiarySearch", "搜索生物…", _searchBuf, sizeof(_searchBuf));
         ImGui::Spacing();
 
@@ -513,7 +516,7 @@ namespace TamrielBestiary
                     : std::format("{} / {} 击杀可进阶下一精通", a_entry.kills, a_entry.nextTierKills);
 
                 ImGui::PushStyleColor(ImGuiCol_PlotHistogram, MasteryColor(a_entry.masteryTier));
-                ImGui::ProgressBar(prog, ImVec2(-1.0f, 18.0f), barLbl.c_str());
+                ImGui::ProgressBar(prog, ImVec2(-1.0f, 18.0f * cfg.uiScale), barLbl.c_str());
                 ImGui::PopStyleColor();
 
                 ImGui::Spacing();
@@ -581,21 +584,19 @@ namespace TamrielBestiary
         ImGui::BeginChild("BestiarySettings", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Border);
 
         ImGui::TextColored(ImVec4(0.96f, 0.80f, 0.36f, 1.0f), "一键图鉴预设");
-        if (ImGui::Button("猎魔猎人（推荐）", ImVec2(240.0f, 32.0f))) {
+        if (ImGui::Button("猎魔猎人（推荐）")) {
             cfg.ApplyPreset(BestiaryPreset::WitcherHunter);
             cfg.Save();
             BestiaryManager::GetSingleton().ReloadConfigAndRefresh();
             PushStatus("已应用「猎魔猎人」预设。", false);
         }
-        ImGui::SameLine();
-        if (ImGui::Button("学者典籍（无属性加成）", ImVec2(250.0f, 32.0f))) {
+        if (ImGui::Button("学者典籍（无属性加成）")) {
             cfg.ApplyPreset(BestiaryPreset::ScholarCodex);
             cfg.Save();
             BestiaryManager::GetSingleton().ReloadConfigAndRefresh();
             PushStatus("已应用「学者典籍」预设（猎手之锋的加成已一并清除）。", false);
         }
-        ImGui::SameLine();
-        if (ImGui::Button("大猎手（全解锁＋速成）", ImVec2(240.0f, 32.0f))) {
+        if (ImGui::Button("大猎手（全解锁＋速成）")) {
             cfg.ApplyPreset(BestiaryPreset::GrandHunter);
             cfg.Save();
             BestiaryManager::GetSingleton().ReloadConfigAndRefresh();
@@ -614,12 +615,11 @@ namespace TamrielBestiary
         const std::string keyLbl = capturing
             ? "现在请按任意一个键……（ESC 取消）"
             : std::format("图鉴热键：[{}]（点击改绑）", Config::VirtualKeyToLabel(cfg.toggleKeyVK));
-        if (ImGui::Button(keyLbl.c_str(), ImVec2(360.0f, 30.0f))) {
+        if (ImGui::Button(keyLbl.c_str())) {
             if (capturing) CancelKeybindCapture();
             else StartKeybindCapture();
         }
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(160.0f * cfg.uiScale);
+        ImGui::SetNextItemWidth(-1.0f);
         changed |= ImGui::SliderFloat("界面缩放", &cfg.uiScale, 0.80f, 2.50f, "%.2fx");
 
         ImGui::Spacing();
@@ -629,8 +629,8 @@ namespace TamrielBestiary
         changed |= ImGui::Checkbox("瞄准／交战时显示紧凑目标弱点卡", &cfg.showTargetHudCard);
         changed |= ImGui::Checkbox("首次击杀前显示「未知威胁」卡", &cfg.showHudForUnstudied);
 
-        const char* corners[] = { "右上（推荐）", "Top-Left", "Bottom-Right" };
-        ImGui::SetNextItemWidth(260.0f);
+        const char* corners[] = { "右上（推荐）", "左上", "右下" };
+        ImGui::SetNextItemWidth(-1.0f);
         changed |= ImGui::Combo("目标悬浮卡方位", &cfg.targetHudCorner, corners, 3);
 
         ImGui::Spacing();
@@ -641,9 +641,9 @@ namespace TamrielBestiary
         changed |= ImGui::Checkbox("自动收录自定义模组生物（Mihail、SIC、Vigilant 等）", &cfg.autoCatalogModded);
         changed |= ImGui::Checkbox("启用猎手之锋战斗精通加成（一至四阶）", &cfg.enableHuntersEdge);
 
-        ImGui::SetNextItemWidth(340.0f);
+        ImGui::SetNextItemWidth(-1.0f);
         changed |= ImGui::SliderFloat("猎手之锋加成强度", &cfg.huntersEdgeStrength, 0.25f, 2.00f, "%.2fx");
-        ImGui::SetNextItemWidth(340.0f);
+        ImGui::SetNextItemWidth(-1.0f);
         changed |= ImGui::SliderFloat("每阶精通所需击杀数倍率", &cfg.masteryKillScale, 0.40f, 2.00f, "%.2fx");
 
         if (!a_snap.activeCombatEdgeText.empty()) {
