@@ -8,6 +8,7 @@
 #include "Localization.h"
 #include "OverlayRenderer.h"
 #include "TextureLoader.h"
+#include "imgui_impl_dx11.h"
 
 namespace TamrielBestiary
 {
@@ -56,6 +57,15 @@ namespace TamrielBestiary
     void BestiaryUI::InitThemeAndFonts()
     {
         auto& io = ImGui::GetIO();
+        const auto& cfg = Config::GetSingleton();
+
+        // 界面缩放必须同时作用于字形与样式：只把窗口尺寸乘上 scale、字号不动，字就会越放越小。
+        const float uiScale   = std::clamp(cfg.uiScale, 0.80f, 2.50f);
+        // 字号按比例重建，但封顶 1.6x：全汉字图集的位图会随字号平方增长，再往上是拿内存换清晰度，
+        // 超出部分交给 FontGlobalScale 做轻量拉伸。
+        const float fontScale = std::clamp(uiScale, 0.80f, 1.60f);
+
+        io.Fonts->Clear();
         // 中文汉化：两个字号 + 全汉字范围，图集需要更宽的位图
         io.Fonts->TexDesiredWidth = 8192;
 
@@ -121,12 +131,15 @@ namespace TamrielBestiary
         // 避免 language 配置项缺省/拼写差异导致中文变成方块。
         const bool wantCjk = true;
 
-        _fontRegular = loadFontWithUnicode(16.5f, wantCjk);
-        _fontTitle   = loadFontWithUnicode(23.5f, wantCjk);
+        _fontRegular = loadFontWithUnicode(19.0f * fontScale, wantCjk);
+        _fontTitle   = loadFontWithUnicode(27.0f * fontScale, wantCjk);
         io.FontDefault = _fontRegular;
+        io.FontGlobalScale = uiScale / fontScale;
+        _appliedScale = uiScale;
 
         // Witcher 3 Dark Leather, Obsidian & Aged Gold Bestiary Theme
         ImGuiStyle& st = ImGui::GetStyle();
+        st = ImGuiStyle{};   // 从默认值重置：ScaleAllSizes 每次都基于基准值，避免反复重建时尺寸累乘
         st.WindowPadding     = ImVec2(18.0f, 15.0f);
         st.FramePadding      = ImVec2(10.0f, 6.0f);
         st.ItemSpacing       = ImVec2(10.0f, 8.0f);
@@ -163,6 +176,20 @@ namespace TamrielBestiary
         c[ImGuiCol_SliderGrabActive]    = ImVec4(0.98f, 0.82f, 0.36f, 1.00f);
         c[ImGuiCol_CheckMark]           = ImVec4(0.94f, 0.78f, 0.32f, 1.00f);
         c[ImGuiCol_Separator]           = ImVec4(0.68f, 0.54f, 0.22f, 0.42f);
+
+        // 内边距、行高、滚动条、复选框等一并随缩放走，否则字放大了控件还是原来那么细
+        st.ScaleAllSizes(uiScale);
+    }
+
+    void BestiaryUI::RebuildFontsIfNeeded()
+    {
+        const float want = std::clamp(Config::GetSingleton().uiScale, 0.80f, 2.50f);
+        if (want > _appliedScale + 0.005f || want < _appliedScale - 0.005f) {
+            InitThemeAndFonts();
+            ImGui::GetIO().Fonts->Build();
+            // 强制 backend 下一帧重建字体纹理与管线状态
+            ImGui_ImplDX11_InvalidateDeviceObjects();
+        }
     }
 
     void BestiaryUI::FinishKeybindCapture(std::uint32_t a_vk)
@@ -349,6 +376,7 @@ namespace TamrielBestiary
 
     void BestiaryUI::RenderEncyclopediaTab(const UISnapshot& a_snap)
     {
+        const auto& cfg = Config::GetSingleton();
         // Category filter buttons & search bar
         auto catBtn = [&](const char* a_lbl, int a_cat) {
             const bool active = (_selectedCategory == a_cat);
@@ -367,7 +395,7 @@ namespace TamrielBestiary
         catBtn("模组", 6);
 
         ImGui::Spacing();
-        ImGui::SetNextItemWidth(220.0f);
+        ImGui::SetNextItemWidth(220.0f * cfg.uiScale);
         ImGui::InputTextWithHint("##BestiarySearch", "搜索生物…", _searchBuf, sizeof(_searchBuf));
         ImGui::Spacing();
 
@@ -591,7 +619,7 @@ namespace TamrielBestiary
             else StartKeybindCapture();
         }
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(160.0f);
+        ImGui::SetNextItemWidth(160.0f * cfg.uiScale);
         changed |= ImGui::SliderFloat("界面缩放", &cfg.uiScale, 0.80f, 2.50f, "%.2fx");
 
         ImGui::Spacing();
