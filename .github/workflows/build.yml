@@ -19,7 +19,8 @@ env:
   # 与已验证组合对齐：固定 vcpkg 与 CommonLibSSE-NG 提交，避免依赖漂移
   VCPKG_COMMIT: 9e593bb18ea69cc5095e012465dcd675a822ed0d
   CLIB_COMMIT: 7c27a75da3eb0db080c1f1f63f6df1b7cd733c2a
-  VCPKG_ROOT: ${{ github.workspace }}\vcpkg
+  # 不用 VCPKG_ROOT 这个名字：VC 自带的 vcpkg 会往 VCPKG_ROOT 注入自己的路径
+  VCPKG_DIR: ${{ github.workspace }}\vcpkg
   VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-bincache
   VCPKG_DEFAULT_TRIPLET: x64-windows-static-md
 
@@ -71,19 +72,21 @@ jobs:
       - name: 准备 vcpkg
         shell: pwsh
         run: |
+          # VC 环境可能已把 VCPKG_ROOT 指向 VS 自带 vcpkg，这里钉回工作区
+          $env:VCPKG_ROOT = $env:VCPKG_DIR
           New-Item -ItemType Directory -Force -Path "$env:VCPKG_DEFAULT_BINARY_CACHE" | Out-Null
-          git clone https://github.com/microsoft/vcpkg "$env:VCPKG_ROOT"
+          git clone https://github.com/microsoft/vcpkg "$env:VCPKG_DIR"
           if ($LASTEXITCODE -ne 0) { throw "vcpkg clone 失败" }
-          git -C "$env:VCPKG_ROOT" checkout $env:VCPKG_COMMIT
+          git -C "$env:VCPKG_DIR" checkout $env:VCPKG_COMMIT
           if ($LASTEXITCODE -ne 0) { throw "vcpkg checkout 失败" }
-          & "$env:VCPKG_ROOT/bootstrap-vcpkg.bat" -disableMetrics
+          & "$env:VCPKG_DIR/bootstrap-vcpkg.bat" -disableMetrics
           if ($LASTEXITCODE -ne 0) { throw "vcpkg bootstrap 失败" }
-          & "$env:VCPKG_ROOT/vcpkg.exe" version
+          & "$env:VCPKG_DIR/vcpkg.exe" version
 
       - name: 安装依赖（manifest 模式）
         shell: pwsh
         run: |
-          & "$env:VCPKG_ROOT/vcpkg.exe" install --triplet x64-windows-static-md --x-install-root="$env:GITHUB_WORKSPACE/vcpkg_installed"
+          & "$env:VCPKG_DIR/vcpkg.exe" install --triplet x64-windows-static-md --x-install-root="$env:GITHUB_WORKSPACE/vcpkg_installed"
           if ($LASTEXITCODE -ne 0) { throw "vcpkg install 失败" }
 
       - name: Configure
@@ -93,7 +96,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path logs | Out-Null
           $common = @(
-            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake",
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_DIR/scripts/buildsystems/vcpkg.cmake",
             "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md",
             "-DVCPKG_INSTALLED_DIR=$env:GITHUB_WORKSPACE/vcpkg_installed",
             '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>DLL',
